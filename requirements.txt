@@ -1,0 +1,13 @@
+# Dépendances de production
+reportlab
+python-docx
+openpyxl
+matplotlib
+
+# Dépendances optionnelles pour les connecteurs
+requests
+sqlalchemy
+
+# Dépendances de développement et de test
+pytest
+pytest-cov
