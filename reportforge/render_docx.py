@@ -126,7 +126,12 @@ def _fill_table_block(cell, b: TableBlock, theme: Theme):
 
 
 def _fill_stat(cell, label, value_str, unit, delta, theme: Theme):
-    p = cell.paragraphs[0]
+    # cell.paragraphs[-1] et non [0] : si un titre de bloc a deja ete ecrit,
+    # il occupe le paragraphe 0 et un paragraphe vide a ete ajoute apres lui
+    # (voir _fill_block) -- c'est CE paragraphe vide, le dernier de la liste,
+    # qu'il faut remplir. Reutiliser [0] ecrivait le libelle par-dessus le
+    # titre dans le meme paragraphe.
+    p = cell.paragraphs[-1]
     _write_run(p, label.upper(), theme, theme.small_font_size, True, theme.text_muted)
     p2 = cell.add_paragraph()
     _write_run(p2, f"{value_str}{(' ' + unit) if unit else ''}", theme, theme.title_font_size, True, theme.primary)
@@ -139,9 +144,17 @@ def _fill_stat(cell, label, value_str, unit, delta, theme: Theme):
 
 def _fill_chart(cell, b: ChartBlock, theme: Theme, width_mm: float):
     png = render_chart_png(b, theme, width_mm / 25.4)
-    p = cell.paragraphs[0]
+    # Meme correctif que _fill_stat : ecrire dans le dernier paragraphe
+    # existant (celui laisse vide apres un eventuel titre), jamais dans
+    # paragraphs[0] qui peut deja contenir le titre du bloc.
+    p = cell.paragraphs[-1]
     run = p.add_run()
-    run.add_picture(BytesIO(png), width=Mm(width_mm))
+    # Largeur ET hauteur explicites : on ne laisse pas Word deduire la
+    # hauteur du ratio largeur/hauteur reel du PNG. C'est une securite
+    # supplementaire (le vrai correctif est dans charts.py, qui garantit
+    # deja un PNG a la taille demandee) qui empeche toute deformation
+    # meme si une image aux proportions inattendues venait a etre fournie.
+    run.add_picture(BytesIO(png), width=Mm(width_mm), height=Mm(b.height_mm))
 
 
 def _fill_block(cell, b: Block, theme: Theme, width_mm: float):

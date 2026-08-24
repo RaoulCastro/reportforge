@@ -19,7 +19,8 @@ def pack_rows(blocks: list[Block], grid: GridConfig) -> list[list[Block]]:
     used = 0
 
     for b in blocks:
-        span = max(1, min(b.col_span, grid.columns))
+        b.col_span = max(1, min(b.col_span, grid.columns))
+        span = b.col_span
         if used + span > grid.columns:
             if current:
                 rows.append(current)

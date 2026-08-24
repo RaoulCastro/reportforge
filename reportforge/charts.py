@@ -70,7 +70,13 @@ def render_chart_png(block: ChartBlock, theme: Theme, width_in: float) -> bytes:
         values = block.series.get(name, [])
         ax.pie(values, labels=block.categories, colors=colors[:len(values)],
                autopct="%1.0f%%" if block.show_values else None,
-               textprops={"fontsize": 8})
+               textprops={"fontsize": 8}, radius=0.82, labeldistance=1.08)
+        # Marge fixe autour du disque pour que les libelles externes restent
+        # dans le cadre de la figure SANS recourir a un recadrage automatique
+        # (voir la note sur bbox_inches plus bas : un recadrage dynamique
+        # rendrait la taille finale de l'image imprevisible).
+        ax.set_xlim(-1.4, 1.4)
+        ax.set_ylim(-1.35, 1.35)
         ax.axis("equal")
 
     if block.chart_type != "pie":
@@ -92,7 +98,17 @@ def render_chart_png(block: ChartBlock, theme: Theme, width_in: float) -> bytes:
 
     fig.tight_layout()
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", transparent=True, bbox_inches="tight")
+    # IMPORTANT : pas de bbox_inches="tight" ici. Ce reglage recadre l'image
+    # sur le contenu reellement dessine (utile pour un camembert dont les
+    # etiquettes debordent), MAIS il rend la taille finale du PNG imprevisible
+    # et disproportionnee des que les libelles sont longs (un camembert peut
+    # se retrouver tres large et tres bas). Comme le DOCX/PPTX/XLSX deduisent
+    # ensuite la hauteur d'affichage a partir du ratio largeur/hauteur reel du
+    # PNG, un tel recadrage provoquait un graphique quasi invisible ("ecrase")
+    # une fois insere dans Word. fig.tight_layout() suffit a eviter que les
+    # elements se chevauchent, tout en conservant exactement la taille
+    # (width_in x height_in) demandee par l'appelant.
+    fig.savefig(buf, format="png", transparent=True)
     plt.close(fig)
     buf.seek(0)
     return buf.read()

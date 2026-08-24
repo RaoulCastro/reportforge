@@ -145,5 +145,7 @@ test_*.csv
 
 # Lockfiles (optional - uncomment if you want to ignore them)
 # uv.lock
-# requirements.txt
-# requirements-dev.txt
+requirements.txt
+requirements-dev.txt
+
+rapports_comptables
