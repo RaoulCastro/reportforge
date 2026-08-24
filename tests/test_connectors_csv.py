@@ -91,8 +91,8 @@ class TestCSVConnector:
         csv_path = temp_dir / "semicolon.csv"
         with open(csv_path, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f, delimiter=";")
-            writer.writerow(["produit;region;ca"])
-            writer.writerow(["Essentiel;Bujumbura;12500"])
+            writer.writerow(["produit", "region", "ca"])
+            writer.writerow(["Essentiel", "Bujumbura", "12500"])
         conn = CSVConnector(csv_path, delimiter=";")
         rs = conn.records()
         assert len(rs) == 1

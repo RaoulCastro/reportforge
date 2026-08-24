@@ -8,6 +8,7 @@ controle au point pres des couleurs, polices, alignements, bordures).
 from __future__ import annotations
 import datetime as _dt
 import re
+import xml.sax.saxutils as _saxutils
 
 from reportlab.lib.pagesizes import A4, LETTER
 from reportlab.lib.units import mm
@@ -32,8 +33,19 @@ def _hx(color: str):
     return HexColor(color)
 
 
+def _esc_xml(text) -> str:
+    """Echappe &, < et > avant de les injecter dans le mini-XML de reportlab
+    (Paragraph). Sans cela, une valeur contenant par ex. '&' casse le rendu
+    ou produit un texte tronque/deforme."""
+    return _saxutils.escape(str(text))
+
+
 def _md_inline(text: str) -> str:
-    """Convertit un sous-ensemble markdown (**gras**, *italique*) en balises reportlab."""
+    """Convertit un sous-ensemble markdown (**gras**, *italique*) en balises reportlab.
+    Le texte source est d'abord echappe (voir _esc_xml) puis les balises de mise
+    en forme sont injectees : l'ordre est important, sinon un '&' ou '<' dans le
+    texte utilisateur casserait le parseur XML interne de Paragraph."""
+    text = _esc_xml(text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
     text = re.sub(r"(?<!\*)\*(?!\*)(.+?)\*(?!\*)", r"<i>\1</i>", text)
     return text.replace("\n", "<br/>")
@@ -85,6 +97,13 @@ def _render_text(block: TextBlock, ctx: _Ctx) -> list:
 
 
 def _render_table(block: TableBlock, ctx: _Ctx, width: float) -> list:
+    """Construit le tableau avec des cellules Paragraph (et non des chaines
+    brutes). C'est le point cle : un Paragraph enveloppe (word-wrap) toujours
+    son texte a l'interieur de la largeur de colonne allouee -- il ne peut
+    jamais deborder visuellement sur la colonne voisine. Une chaine brute
+    passee directement a Table, elle, est dessinee sur une seule ligne sans
+    contrainte de largeur et peut chevaucher les colonnes suivantes des que
+    le contenu est plus long que la colonne (c'etait le bug)."""
     theme = ctx.theme
     n_cols = len(block.headers)
     if block.col_widths_ratio:
@@ -93,36 +112,38 @@ def _render_table(block: TableBlock, ctx: _Ctx, width: float) -> list:
         widths = [width / n_cols] * n_cols
 
     fmt = block.number_format or {}
+    aligns = block.col_align or ["left"] * n_cols
+    base_size = block.style.font_size or theme.base_font_size
+
+    header_style = _para_style(theme, ctx, base_size, True, theme.table_header_text, "center")
+    header_row = [Paragraph(_esc_xml(h), header_style) for h in block.headers]
+
     body_rows = []
     for row in block.rows:
-        formatted = []
+        cells = []
         for i, v in enumerate(row):
             if i in fmt and isinstance(v, (int, float)):
-                formatted.append(fmt[i].format(v))
+                text = fmt[i].format(v)
             else:
-                formatted.append(str(v))
-        body_rows.append(formatted)
+                text = str(v)
+            align = aligns[i] if i < len(aligns) else "left"
+            cell_style = _para_style(theme, ctx, base_size, False, theme.text, align)
+            cells.append(Paragraph(_esc_xml(text), cell_style))
+        body_rows.append(cells)
 
-    data = [block.headers] + body_rows
+    data = [header_row] + body_rows
     t = Table(data, colWidths=widths, repeatRows=1)
 
     ts = [
-        ("FONTNAME", (0, 0), (-1, 0), ctx.font_bold),
-        ("FONTNAME", (0, 1), (-1, -1), ctx.font),
-        ("FONTSIZE", (0, 0), (-1, -1), block.style.font_size or theme.base_font_size),
         ("BACKGROUND", (0, 0), (-1, 0), _hx(theme.table_header_bg)),
-        ("TEXTCOLOR", (0, 0), (-1, 0), _hx(theme.table_header_text)),
-        ("ALIGN", (0, 0), (-1, 0), "CENTER"),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, -1), 4),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
         ("LINEBELOW", (0, 0), (-1, 0), 0.8, _hx(theme.primary)),
         ("LINEBELOW", (0, 1), (-1, -2), 0.3, _hx(theme.border)),
     ]
-    if block.col_align:
-        for i, a in enumerate(block.col_align):
-            ts.append(("ALIGN", (i, 1), (i, -1), a.upper()))
     if block.zebra:
         ts.append(("ROWBACKGROUNDS", (0, 1), (-1, -1), [_hx(theme.background), _hx(theme.table_row_alt_bg)]))
     t.setStyle(TableStyle(ts))
@@ -188,7 +209,7 @@ def _render_block_content(block: Block, ctx: _Ctx, width: float) -> list:
 
     if block.title and not isinstance(block, (TextBlock, SpacerBlock)):
         title_style = _para_style(ctx.theme, ctx, ctx.theme.heading_font_size, True, ctx.theme.primary, "left")
-        content = [Paragraph(block.title, title_style), Spacer(1, 2 * mm)] + content
+        content = [Paragraph(_esc_xml(block.title), title_style), Spacer(1, 2 * mm)] + content
     return content
 
 

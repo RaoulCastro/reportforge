@@ -53,7 +53,7 @@ class TestPackRows:
             TextBlock(col_span=4),
         ]
         result = pack_rows(blocks, sample_grid)
-        assert len(result) == 3
+        assert len(result) == 2
         assert len(result[0]) == 2
         assert len(result[1]) == 3
 

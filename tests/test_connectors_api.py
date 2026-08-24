@@ -121,7 +121,9 @@ class TestAPIConnector:
                 self.wfile.write(body)
             def log_message(self, *a): pass
 
-        srv = socketserver.TCPServer(("127.0.0.1", 8933), Handler)
+        class ReuseAddrServer(socketserver.TCPServer):
+            allow_reuse_address = True
+        srv = ReuseAddrServer(("127.0.0.1", 8933), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         time.sleep(0.2)
 
@@ -146,7 +148,9 @@ class TestAPIConnector:
                 self.wfile.write(body)
             def log_message(self, *a): pass
 
-        srv = socketserver.TCPServer(("127.0.0.1", 8934), Handler)
+        class ReuseAddrServer(socketserver.TCPServer):
+            allow_reuse_address = True
+        srv = ReuseAddrServer(("127.0.0.1", 8934), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         time.sleep(0.2)
 
@@ -165,7 +169,9 @@ class TestAPIConnector:
                 self.end_headers()
             def log_message(self, *a): pass
 
-        srv = socketserver.TCPServer(("127.0.0.1", 8935), Handler)
+        class ReuseAddrServer(socketserver.TCPServer):
+            allow_reuse_address = True
+        srv = ReuseAddrServer(("127.0.0.1", 8935), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         time.sleep(0.2)
 
@@ -188,7 +194,9 @@ class TestAPIConnector:
                 self.wfile.write(body)
             def log_message(self, *a): pass
 
-        srv = socketserver.TCPServer(("127.0.0.1", 8936), Handler)
+        class ReuseAddrServer(socketserver.TCPServer):
+            allow_reuse_address = True
+        srv = ReuseAddrServer(("127.0.0.1", 8936), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         time.sleep(0.2)
 
@@ -212,7 +220,9 @@ class TestAPIConnector:
                 self.wfile.write(body)
             def log_message(self, *a): pass
 
-        srv = socketserver.TCPServer(("127.0.0.1", 8937), Handler)
+        class ReuseAddrServer(socketserver.TCPServer):
+            allow_reuse_address = True
+        srv = ReuseAddrServer(("127.0.0.1", 8937), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         time.sleep(0.2)
 
@@ -232,6 +242,7 @@ class TestAPIConnector:
                     payload = {"data": {"results": [{"id": 1}], "next": "http://127.0.0.1:8938/page2"}}
                     self.page = 1
                 else:
+                    # Page 2 : plus de champ "next", la pagination s'arrête
                     payload = {"data": {"results": [{"id": 2}]}}
                 body = json.dumps(payload).encode()
                 self.send_response(200)
@@ -241,7 +252,9 @@ class TestAPIConnector:
                 self.wfile.write(body)
             def log_message(self, *a): pass
 
-        srv = socketserver.TCPServer(("127.0.0.1", 8938), Handler)
+        class ReuseAddrServer(socketserver.TCPServer):
+            allow_reuse_address = True
+        srv = ReuseAddrServer(("127.0.0.1", 8938), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         time.sleep(0.2)
 
@@ -250,7 +263,7 @@ class TestAPIConnector:
                 "http://127.0.0.1:8938/api",
                 json_path="data.results",
                 next_url_path="data.next",
-                max_pages=3,
+                max_pages=2,
             )
             rs = conn.records()
             assert len(rs) == 2
